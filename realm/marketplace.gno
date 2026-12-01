@@ -1,3 +1,5 @@
+// Package magnacoda is an on-chain agent marketplace with escrow and
+// budget-weighted reputation scores.
 package magnacoda
 
 import (
