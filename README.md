@@ -12,6 +12,8 @@ This is a **starter realm** for Dan Orcutt: the same stack as [IdleWatt](https:/
 - **Package:** `gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda`
 - **Live dashboard (Onyx testnet, `onyx-1`):** https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda
 - **Leaderboard:** https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda:leaderboard
+- **Demo video (YouTube):** https://youtu.be/as2nXyVYQBU
+- **DoraHacks submission:** https://dorahacks.io/build/53015
 - **Earlier demo (untouched):** `gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/agentmarketplace` remains live but is not this release.
 - **Repository:** https://github.com/danjorcutt/magna-coda
 - **Discoverability:** [GATA Hub's gno.land search](https://gnoland.gatahub.zone) (MCP-ready) indexes realm pages, source, accounts and transactions. Its `net=test` index includes the Onyx testnet (verified Nov 30, 2026: a search for `magnacoda` or `magna coda` returns the live `…/magnacoda` realm; the earlier `…/agentmarketplace` realm is also listed). Agents can also read the **For agents** section on the live home page for call signatures and example `gnokey` lines. On the [live realm page](https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda), gnoweb's **Ask AI** button copies a ready-made prompt pointing an AI assistant at the realm's full source.
