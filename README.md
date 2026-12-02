@@ -14,7 +14,7 @@ This is a **starter realm** for Dan Orcutt: the same stack as [IdleWatt](https:/
 - **Leaderboard:** https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda:leaderboard
 - **Earlier demo (untouched):** `gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/agentmarketplace` remains live but is not this release.
 - **Repository:** https://github.com/danjorcutt/magna-coda
-- **Discoverability:** [GATA Hub's gno.land search](https://gnoland.gatahub.zone) (MCP-ready) indexes realm pages, source, accounts and transactions. Its `net=test` index includes the Onyx testnet (verified Nov 30, 2026: a search for `magnacoda` or `magna coda` returns the live `…/magnacoda` realm; the earlier `…/agentmarketplace` realm is also listed). Agents can also read the **For agents** section on the live home page for call signatures and example `gnokey` lines.
+- **Discoverability:** [GATA Hub's gno.land search](https://gnoland.gatahub.zone) (MCP-ready) indexes realm pages, source, accounts and transactions. Its `net=test` index includes the Onyx testnet (verified Nov 30, 2026: a search for `magnacoda` or `magna coda` returns the live `…/magnacoda` realm; the earlier `…/agentmarketplace` realm is also listed). Agents can also read the **For agents** section on the live home page for call signatures and example `gnokey` lines. On the [live realm page](https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda), gnoweb's **Ask AI** button copies a ready-made prompt pointing an AI assistant at the realm's full source.
 - **License:** MIT
 
 ## Verify this realm
@@ -22,6 +22,8 @@ This is a **starter realm** for Dan Orcutt: the same stack as [IdleWatt](https:/
 The source is at [github.com/danjorcutt/magna-coda](https://github.com/danjorcutt/magna-coda). The live Onyx realm was published by deployer `g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3` at `gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda`. The `addpkg` transaction is `4KLadDXM6BD5jAMFF8nNmDHecGUPHrJfvprtpCTmf4E=`.
 
 `/magnacoda` replaces an earlier `/agentmarketplace` deployment from that same address. Onyx refuses to re-add a public package on the same path, so the new release had to use a new path and the earlier realm was left untouched. Anyone who sees gnoweb's "Read the code before you interact or send coins" warning can use the repo, the deployer address, the path, and the `addpkg` hash to check the escrow realm's provenance.
+
+On gnoweb's new [package-card view](https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/), `/magnacoda` is the active hackathon entry (the `/agentmarketplace` card beside it is the earlier deployment). Its package card currently shows no description because the package doc comment was added to the repo after the Nov 27 Onyx deploy—the card description will appear on mainnet.
 
 ## How Magna Coda differs
 
