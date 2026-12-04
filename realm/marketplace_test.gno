@@ -38,6 +38,8 @@ func reset() {
 	scoreboard = avl.NewTree()
 	posterStats = avl.NewTree()
 	posterAgents = avl.NewTree()
+	agentSettles = avl.NewTree()
+	agentPosters = avl.NewTree()
 }
 
 func fundRealm(amount int64) {

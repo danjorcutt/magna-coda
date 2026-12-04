@@ -2,6 +2,7 @@ package magnacoda
 
 import (
 	"chain"
+	"chain/runtime"
 	"strconv"
 	"time"
 
@@ -18,6 +19,10 @@ const (
 	scoreScale       = 1000 // milli-stars; 5000 = 5.000
 	maxRatings       = 20000
 	maxReviewerBonus = 2000 // extra weight cap in weightUnit
+
+	// Scoring formula version stamped on every portable reputation read.
+	// Bump this if the live trust-score math ever changes.
+	reputationVersion = "magnacoda-rep-v1"
 )
 
 var (
@@ -30,6 +35,9 @@ var (
 	scoreboard     = avl.NewTree() // scoreKey -> agent address
 	posterStats    = avl.NewTree() // poster.String() -> *PosterStats
 	posterAgents   = avl.NewTree() // poster + "/" + agent -> true
+
+	agentSettles = avl.NewTree() // agent.String() -> *agentSettleStats
+	agentPosters = avl.NewTree() // agent + "/" + poster -> true
 )
 
 // Rate records the task poster's 1-5 review of a settled job. Only the
@@ -127,8 +135,122 @@ func ReputationSummary(agent address) string {
 	return fmtScore(s.TrustMilli) + " / 5 (" + label + ", " + jobs + ", raw " + fmtScore(s.RawMilli) + ")"
 }
 
+// ReputationOf returns the portable, raw reputation record for an agent.
+// Unsettled and unrated agents return zeros plus the version tag (and
+// Provisional true). DisputeCount is always 0 because this realm has no
+// dispute path; see PortableReputation.
+func ReputationOf(agent address) PortableReputation {
+	s := liveScore(agent, time.Now())
+	out := PortableReputation{
+		Agent:       agent,
+		Version:     reputationVersion,
+		TrustMilli:  s.TrustMilli,
+		RawMilli:    s.RawMilli,
+		RatedCount:  s.RatedCount,
+		Provisional: s.Provisional,
+	}
+	if v := agentSettles.Get(agent.String()); v != nil {
+		st := v.(*agentSettleStats)
+		out.SettledJobs = st.SettledJobs
+		out.DistinctPosters = st.DistinctPosters
+		out.SettledUgnot = st.SettledUgnot
+		out.TimeoutRefunds = st.TimeoutRefunds
+		if !st.FirstSettledAt.IsZero() {
+			out.FirstSettledUnix = st.FirstSettledAt.Unix()
+			out.LastSettledUnix = st.LastSettledAt.Unix()
+			out.FirstSettledHeight = st.FirstSettledHeight
+			out.LastSettledHeight = st.LastSettledHeight
+		}
+	}
+	den := int64(out.SettledJobs + out.TimeoutRefunds)
+	if den > 0 {
+		out.RefundRateBps = int64(out.TimeoutRefunds) * 10000 / den
+	}
+	return out
+}
+
+// ReputationJSON is ReputationOf encoded as a compact JSON object, for
+// off-chain callers using vm/qeval (which prints tuples and structs less
+// readably than a string).
+func ReputationJSON(agent address) string {
+	r := ReputationOf(agent)
+	return `{"agent":"` + r.Agent.String() +
+		`","version":"` + r.Version +
+		`","settledJobs":` + strconv.Itoa(r.SettledJobs) +
+		`,"distinctPosters":` + strconv.Itoa(r.DistinctPosters) +
+		`,"settledUgnot":` + strconv.FormatInt(r.SettledUgnot, 10) +
+		`,"trustMilli":` + strconv.FormatInt(r.TrustMilli, 10) +
+		`,"rawMilli":` + strconv.FormatInt(r.RawMilli, 10) +
+		`,"ratedCount":` + strconv.Itoa(r.RatedCount) +
+		`,"provisional":` + strconv.FormatBool(r.Provisional) +
+		`,"disputeCount":` + strconv.Itoa(r.DisputeCount) +
+		`,"timeoutRefunds":` + strconv.Itoa(r.TimeoutRefunds) +
+		`,"refundRateBps":` + strconv.FormatInt(r.RefundRateBps, 10) +
+		`,"firstSettledUnix":` + strconv.FormatInt(r.FirstSettledUnix, 10) +
+		`,"lastSettledUnix":` + strconv.FormatInt(r.LastSettledUnix, 10) +
+		`,"firstSettledHeight":` + strconv.FormatInt(r.FirstSettledHeight, 10) +
+		`,"lastSettledHeight":` + strconv.FormatInt(r.LastSettledHeight, 10) +
+		`}`
+}
+
 // ---------------------------------------------------------------------------
 // internals
+
+// agentSettleStats is the settlement-side bookkeeping behind ReputationOf.
+// It is updated only on a paid complete (settleTask) or a hash-commit
+// timeout while this agent was the winner.
+type agentSettleStats struct {
+	SettledJobs        int
+	DistinctPosters    int
+	SettledUgnot       int64
+	TimeoutRefunds     int
+	FirstSettledAt     time.Time
+	LastSettledAt      time.Time
+	FirstSettledHeight int64
+	LastSettledHeight  int64
+}
+
+func recordAgentSettlement(agent, poster address, paidUgnot int64, at time.Time) {
+	v := agentSettles.Get(agent.String())
+	var st *agentSettleStats
+	if v == nil {
+		st = &agentSettleStats{}
+		agentSettles.Set(agent.String(), st)
+	} else {
+		st = v.(*agentSettleStats)
+	}
+	key := agent.String() + "/" + poster.String()
+	if agentPosters.Get(key) == nil {
+		agentPosters.Set(key, true)
+		st.DistinctPosters++
+	}
+	st.SettledJobs++
+	st.SettledUgnot += paidUgnot
+	h := runtime.ChainHeight()
+	if st.FirstSettledAt.IsZero() {
+		st.FirstSettledAt = at
+		st.FirstSettledHeight = h
+	}
+	st.LastSettledAt = at
+	st.LastSettledHeight = h
+}
+
+// recordAgentTimeout counts a hash-commit reveal timeout against the
+// winning agent. It does not change settled job counts or payout totals.
+func recordAgentTimeout(agent address) {
+	if !agent.IsValid() {
+		return
+	}
+	v := agentSettles.Get(agent.String())
+	var st *agentSettleStats
+	if v == nil {
+		st = &agentSettleStats{}
+		agentSettles.Set(agent.String(), st)
+	} else {
+		st = v.(*agentSettleStats)
+	}
+	st.TimeoutRefunds++
+}
 
 type posterBucket struct {
 	poster address

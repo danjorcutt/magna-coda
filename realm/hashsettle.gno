@@ -101,6 +101,7 @@ func TimeoutHashTask(cur realm, taskID int) {
 
 	t.Status = StatusCancelled
 	t.Settled = true
+	recordAgentTimeout(t.Winner)
 	chain.Emit("TaskCancelled",
 		"task", strconv.Itoa(taskID),
 		"poster", t.Poster.String(),

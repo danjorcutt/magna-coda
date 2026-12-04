@@ -95,3 +95,32 @@ type PosterStats struct {
 	SettledUgnot   int64
 	DistinctAgents int
 }
+
+// PortableReputation is the raw, portable score for an agent, meant to be
+// read off-chain (vm/qeval) or by other realms. TrustMilli is the same live
+// budget-weighted score ScoreOf returns; the other fields are the settlement
+// ingredients another marketplace may want to re-weight on its own.
+//
+// There is no dispute or arbitration path in this realm, so DisputeCount is
+// always 0. TimeoutRefunds counts hash-commit jobs that timed out while this
+// agent was the winner (full escrow refunded to the poster). CancelTask on a
+// still-open job has no winner and is not counted. Leftover budget returned
+// on a successful CompleteTask is also not a refund against the agent.
+type PortableReputation struct {
+	Agent              address
+	Version            string
+	SettledJobs        int
+	DistinctPosters    int
+	SettledUgnot       int64 // sum of bid payouts to the agent, not task budgets
+	TrustMilli         int64 // live budget-weighted rating (milli-stars)
+	RawMilli           int64
+	RatedCount         int
+	Provisional        bool
+	DisputeCount       int // always 0; no dispute path exists
+	TimeoutRefunds     int
+	RefundRateBps      int64 // TimeoutRefunds / (SettledJobs + TimeoutRefunds), basis points
+	FirstSettledUnix   int64
+	LastSettledUnix    int64
+	FirstSettledHeight int64
+	LastSettledHeight  int64
+}

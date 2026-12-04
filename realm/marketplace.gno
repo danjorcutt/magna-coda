@@ -266,6 +266,7 @@ func settleTask(cur realm, t *Task, method string) {
 		a.EarnedUgnot += pay
 	}
 	recordPosterPayment(t.Poster, t.Winner, t.BudgetUgnot)
+	recordAgentSettlement(t.Winner, t.Poster, pay, t.CompletedAt)
 	chain.Emit("TaskCompleted",
 		"task", strconv.Itoa(t.ID),
 		"agent", t.Winner.String(),
