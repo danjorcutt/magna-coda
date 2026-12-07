@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import (
 	"strconv"

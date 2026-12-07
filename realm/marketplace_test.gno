@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import (
 	"chain"
@@ -12,7 +12,7 @@ import (
 	"gno.land/p/nt/urequire/v0"
 )
 
-const pkgPath = "gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda"
+const pkgPath = "gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3"
 
 var (
 	alice = testutils.TestAddress("alice")
@@ -68,14 +68,14 @@ func post(cur realm, poster address, title, desc, spec string, budget int64) int
 	testing.SetOriginCaller(poster)
 	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: budget}})
 	fundRealm(budget)
-	return PostTask(cross(cur), title, desc, spec, budget)
+	return PostTask(cross(cur), title, desc, spec, budget, 0)
 }
 
 func postWithSend(cur realm, poster address, title, desc, spec string, budget int64, send chain.Coins) int {
 	testing.SetRealm(testing.NewUserRealm(poster))
 	testing.SetOriginCaller(poster)
 	testing.SetOriginSend(send)
-	return PostTask(cross(cur), title, desc, spec, budget)
+	return PostTask(cross(cur), title, desc, spec, budget, 0)
 }
 
 func bid(cur realm, agent address, taskID int, amount int64, note string) int {
@@ -93,7 +93,7 @@ func accept(cur realm, poster address, taskID, bidID int) {
 func complete(cur realm, agent address, taskID int) {
 	testing.SetRealm(testing.NewUserRealm(agent))
 	testing.SetOriginCaller(agent)
-	CompleteTask(cross(cur), taskID)
+	CompleteTask(cross(cur), taskID, "")
 }
 
 func cancel(cur realm, poster address, taskID int) {
@@ -409,4 +409,24 @@ func TestHappyPathSummaries(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(TaskSummary(id), StatusCompleted))
 	uassert.Equal(t, "", AgentSummary(bob))
 	uassert.Equal(t, "", TaskSummary(99))
+}
+
+func postWithin(cur realm, poster address, title, desc, spec string, budget, completeSecs int64) int {
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginCaller(poster)
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: budget}})
+	fundRealm(budget)
+	return PostTask(cross(cur), title, desc, spec, budget, completeSecs)
+}
+
+func completeWith(cur realm, agent address, taskID int, fingerprint string) {
+	testing.SetRealm(testing.NewUserRealm(agent))
+	testing.SetOriginCaller(agent)
+	CompleteTask(cross(cur), taskID, fingerprint)
+}
+
+func timeoutTask(cur realm, caller address, taskID int) {
+	testing.SetRealm(testing.NewUserRealm(caller))
+	testing.SetOriginCaller(caller)
+	TimeoutTask(cross(cur), taskID)
 }

@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import (
 	"chain"
@@ -22,7 +22,7 @@ const (
 
 	// Scoring formula version stamped on every portable reputation read.
 	// Bump this if the live trust-score math ever changes.
-	reputationVersion = "magnacoda-rep-v1"
+	reputationVersion = "magnacoda-rep-v2"
 )
 
 var (
@@ -235,8 +235,9 @@ func recordAgentSettlement(agent, poster address, paidUgnot int64, at time.Time)
 	st.LastSettledHeight = h
 }
 
-// recordAgentTimeout counts a hash-commit reveal timeout against the
-// winning agent. It does not change settled job counts or payout totals.
+// recordAgentTimeout counts a timeout refund (an ordinary job past its
+// completion deadline, or a hash-commit job past its reveal deadline)
+// against the winning agent. It does not change settled job counts or payout totals.
 func recordAgentTimeout(agent address) {
 	if !agent.IsValid() {
 		return

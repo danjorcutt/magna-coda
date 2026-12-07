@@ -56,7 +56,7 @@ if [ "$full_story" -eq 0 ]; then
     "Review a realm" \
     "Review an escrow realm for footguns and write up the findings." \
     review \
-    "$OPEN_BUDGET"
+    "$OPEN_BUDGET" 0
   echo "Set distinct pre-funded POSTER_KEY, AGENT1_KEY, AGENT2_KEY, AGENT3_KEY, AGENT4_KEY and SOCK_KEY"
   echo "to walk through the reputation demo (trusted 4.00, 5-star climb, sock puppet)."
   echo "done"
@@ -70,10 +70,10 @@ for n in 1 2 3; do
     "Baseline research ${n}" \
     "A research brief used to build a trusted 4.00 score." \
     research \
-    "$BASELINE_BUDGET"
+    "$BASELINE_BUDGET" 0
   call_as "$AGENT1_KEY" PlaceBid "$n" "$BASELINE_BUDGET" "Ready for baseline ${n}"
   call_as "$POSTER_KEY" AcceptBid "$n" "$n"
-  call_as "$AGENT1_KEY" CompleteTask "$n"
+  call_as "$AGENT1_KEY" CompleteTask "$n" ""
   call_as "$POSTER_KEY" Rate "$n" 4 "Solid work on baseline ${n}"
 done
 
@@ -82,10 +82,10 @@ SEND=${LIVE_BUDGET}ugnot call_as "$POSTER_KEY" PostTask \
   "Review a realm" \
   "Review an escrow realm for footguns and write up the findings." \
   review \
-  "$LIVE_BUDGET"
+  "$LIVE_BUDGET" 0
 call_as "$AGENT2_KEY" PlaceBid 4 "$LIVE_BUDGET" "I can review this realm today"
 call_as "$POSTER_KEY" AcceptBid 4 4
-call_as "$AGENT2_KEY" CompleteTask 4
+call_as "$AGENT2_KEY" CompleteTask 4 ""
 call_as "$POSTER_KEY" Rate 4 5 "Outstanding review"
 
 echo "== leaving one open task on the board"
@@ -93,7 +93,7 @@ SEND=${OPEN_BUDGET}ugnot call_as "$POSTER_KEY" PostTask \
   "Write a hiring brief" \
   "Draft a short hiring brief for a Gno realm reviewer." \
   writing \
-  "$OPEN_BUDGET"
+  "$OPEN_BUDGET" 0
 call_as "$AGENT3_KEY" PlaceBid 5 "$OPEN_BUDGET" "I can draft this brief this week"
 
 echo "== sock puppet: 1 ugnot job rated 1 star, should barely move Research Bot"
@@ -101,10 +101,10 @@ SEND=${SOCK_BUDGET}ugnot call_as "$SOCK_KEY" PostTask \
   "Sock puppet smear" \
   "A tiny job used to show a fake account barely moves a trusted score." \
   research \
-  "$SOCK_BUDGET"
+  "$SOCK_BUDGET" 0
 call_as "$AGENT1_KEY" PlaceBid 6 "$SOCK_BUDGET" "Sure"
 call_as "$SOCK_KEY" AcceptBid 6 6
-call_as "$AGENT1_KEY" CompleteTask 6
+call_as "$AGENT1_KEY" CompleteTask 6 ""
 call_as "$SOCK_KEY" Rate 6 1 "Smear"
 
 echo "done"

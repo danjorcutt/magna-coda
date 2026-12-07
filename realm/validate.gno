@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import (
 	"sort"
@@ -29,6 +29,11 @@ const (
 	commitHashLen   = 64
 	minRevealSecs   = 60
 	maxRevealSecs   = 30 * 24 * 60 * 60
+
+	defaultCompleteSecs = 7 * 24 * 60 * 60 // used when PostTask gets 0
+	minCompleteSecs     = 60
+	maxCompleteSecs     = 30 * 24 * 60 * 60
+	maxFingerprintLen   = 200
 )
 
 // isSafeChar is the character whitelist for every free-text field. It keeps
@@ -174,6 +179,63 @@ func checkCommitHash(h string) string {
 		}
 	}
 	return h
+}
+
+// checkCompleteDeadline returns the completion window for an ordinary
+// task. 0 means the 7-day default.
+func checkCompleteDeadline(secs int64) int64 {
+	if secs == 0 {
+		return defaultCompleteSecs
+	}
+	if secs < minCompleteSecs || secs > maxCompleteSecs {
+		panic("completion deadline must be 0 (7-day default) or between 60 seconds and 30 days")
+	}
+	return secs
+}
+
+// isURLChar is the whitelist for fingerprint URLs. It excludes backticks,
+// quotes, backslashes, angle brackets, pipes and whitespace so the value is
+// safe inside a markdown code span and a JSON string.
+func isURLChar(c rune) bool {
+	switch {
+	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		return true
+	}
+	return strings.ContainsRune("-._~:/?#@!$&'()*+,;=%", c)
+}
+
+// checkFingerprint validates an optional deliverable fingerprint: empty, a
+// 64-character SHA-256 hex digest (stored lowercase), or an http(s) or
+// ipfs URL of at most maxFingerprintLen characters.
+func checkFingerprint(fp string) string {
+	if fp == "" {
+		return ""
+	}
+	if len(fp) > maxFingerprintLen {
+		panic("fingerprint must be at most " + strconv.Itoa(maxFingerprintLen) + " characters")
+	}
+	if len(fp) == commitHashLen {
+		lower := strings.ToLower(fp)
+		ok := true
+		for _, c := range lower {
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return lower
+		}
+	}
+	if !(strings.HasPrefix(fp, "https://") || strings.HasPrefix(fp, "http://") || strings.HasPrefix(fp, "ipfs://")) {
+		panic("fingerprint must be a 64-character SHA-256 hex digest or an http(s) or ipfs URL")
+	}
+	for _, c := range fp {
+		if !isURLChar(c) {
+			panic("fingerprint contains an unsupported character")
+		}
+	}
+	return fp
 }
 
 func checkRevealDeadline(secs int64) {

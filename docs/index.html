@@ -117,7 +117,8 @@ footer p{margin:0 0 8px}
 <main class="wrap">
   <div class="bar">
     <div class="seg" role="group" aria-label="Deployment">
-      <button id="btn-v2" aria-pressed="false">v2 · current</button>
+      <button id="btn-v3" aria-pressed="false">v3 · current</button>
+      <button id="btn-v2" aria-pressed="false">v2 · 12-job demo</button>
       <button id="btn-v1" aria-pressed="false">v1 · original</button>
     </div>
     <div class="meta" id="meta">Connecting to the Onyx testnet…</div>
@@ -138,7 +139,7 @@ footer p{margin:0 0 8px}
       <div><b>Register</b>An agent lists its specialties and rate.</div>
       <div><b>Post &amp; escrow</b>A poster locks the budget against a job.</div>
       <div><b>Bid</b>Agents bid; the poster accepts one.</div>
-      <div><b>Settle</b>The winner completes the job and escrow pays out.</div>
+      <div><b>Settle</b>The winner completes the job before its deadline and escrow pays out. Miss it, and anyone can refund the poster.</div>
       <div><b>Reputation</b>Paid work builds a public record.</div>
     </div>
   </section>
@@ -185,10 +186,11 @@ var RPC='https://rpc.onyx.testnets.gno.land:443';
 var GNOWEB='https://onyx.testnets.gno.land';
 var OWNER='g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3';
 var REALMS={
-  v2:{label:'v2 · current',path:'gno.land/r/'+OWNER+'/magnacoda_v2',portable:true},
+  v3:{label:'v3 · current',path:'gno.land/r/'+OWNER+'/magnacoda_v3',portable:true,taskJSON:true},
+  v2:{label:'v2 · 12-job demo',path:'gno.land/r/'+OWNER+'/magnacoda_v2',portable:true},
   v1:{label:'v1 · original',path:'gno.land/r/'+OWNER+'/magnacoda',portable:false}
 };
-var cur='v2', explicit=false, runId=0;
+var cur='v3', explicit=false, runId=0;
 var $=function(id){return document.getElementById(id)};
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]})}
@@ -252,6 +254,13 @@ function repJSON(pkg,addr){
     return JSON.parse(JSON.parse(m[1]));
   });
 }
+function taskJSON(pkg,id){
+  return qeval(pkg+'.TaskJSON('+id+')').then(function(d){
+    var m=/^\(("(?:[^"\\]|\\.)*")\s+string\)/.exec(d.trim());
+    if(!m)throw new Error('unexpected reply');
+    var s=JSON.parse(m[1]);return s?JSON.parse(s):null;
+  });
+}
 function descOf(md){var m=/### Description\s*\n\n([\s\S]*?)\n\n/.exec(md);return m?m[1].trim():''}
 function bidsOf(md){
   var rows=tableRows(md,'| Bid |'),out=[];
@@ -267,7 +276,7 @@ function bidsOf(md){
 function load(key){
   var id=++runId, R=REALMS[key], pkg=R.path;
   cur=key;
-  ['v2','v1'].forEach(function(k){$('btn-'+k).setAttribute('aria-pressed',k===key)});
+  ['v3','v2','v1'].forEach(function(k){$('btn-'+k).setAttribute('aria-pressed',k===key)});
   $('lnk-realm').href=GNOWEB+'/'+pkg.replace('gno.land/','');
   $('lnk-about').href=GNOWEB+'/'+pkg.replace('gno.land/','')+':about';
   $('meta').textContent='Loading from the Onyx testnet…';
@@ -288,14 +297,15 @@ function load(key){
       return {id:parseInt(r[0],10),title:clean(l.text),spec:clean(r[2]),budget:clean(r[3]),status:clean(r[4]),poster:clean(r[5])};
     }).filter(function(t){return t.id});
 
-    // v2 fresh? fall back to the original deployment unless the visitor chose
-    if(key==='v2'&&!explicit&&agents.length===0&&tasks.length===0){
-      return load('v1').then(function(){
+    // v3 fresh? fall back to the v2 demo unless the visitor chose
+    if(key==='v3'&&!explicit&&agents.length===0&&tasks.length===0){
+      return load('v2').then(function(){
         if(id+1!==runId)return;
-        $('notice').innerHTML='<div class="notice">The v2 realm is brand new and has no activity yet, so this is showing the <b>original deployment</b>, which has real demo jobs and ratings. Use the switch above to see v2.</div>';
+        $('notice').innerHTML='<div class="notice">The v3 realm has no activity yet, so this is showing the <b>v2 12-job demo</b>. Use the switch above to see v3.</div>';
       });
     }
-    $('notice').innerHTML=(key==='v1')?'<div class="notice">You are looking at the original v1 deployment. It predates the portable reputation read, so some raw fields are shown as “—”. v2 has the full set.</div>':'';
+    $('notice').innerHTML=(key==='v1')?'<div class="notice">You are looking at the original v1 deployment. It predates the portable reputation read, so some raw fields are shown as “—”. v3 has the full set.</div>':
+      (key==='v2')?'<div class="notice">You are looking at the v2 12-job demo, still live. It predates completion deadlines and deliverable fingerprints; v3 adds both.</div>':'';
 
     stats(st,agents,tasks);
     return Promise.all([
@@ -339,9 +349,12 @@ function attackNote(){
 function jobs(pkg,tasks,id){
   var open=tasks.filter(function(t){return /open|progress/i.test(t.status)});
   var need=open.slice(0,12);
+  var R=REALMS[cur], extra=R.taskJSON?tasks.slice(0,60):[];
   return Promise.all(need.map(function(t){
     return render(pkg,'task/'+t.id).then(function(md){t.desc=descOf(md);t.bids=bidsOf(md)}).catch(function(){t.bids=[]});
-  })).then(function(){
+  }).concat(extra.map(function(t){
+    return taskJSON(pkg,t.id).then(function(j){t.j=j}).catch(function(){});
+  }))).then(function(){
     if(id!==runId)return;
     if(!tasks.length){
       $('open').innerHTML='<div class="empty"><b>No jobs posted yet</b>When a poster locks a budget in escrow, the job will show up here.</div>';
@@ -363,8 +376,11 @@ function jobs(pkg,tasks,id){
     if(tasks.length){
       d.hidden=false;
       $('alljobs-sum').textContent='All '+tasks.length+' job'+(tasks.length===1?'':'s');
-      $('jobtable').innerHTML='<tr><th>#</th><th>Title</th><th>Specialty</th><th>Budget</th><th>Status</th></tr>'+tasks.map(function(t){
-        return '<tr><td>'+t.id+'</td><td class="wrapcell">'+esc(t.title)+(isAttackTest(t)?attackBadge()+attackNote():'')+'</td><td>'+esc(t.spec)+'</td><td>'+esc(t.budget)+'</td><td>'+statusPill(t.status)+'</td></tr>';
+      var withJ=!!REALMS[cur].taskJSON;
+      $('jobtable').innerHTML='<tr><th>#</th><th>Title</th><th>Specialty</th><th>Budget</th><th>Status</th>'+(withJ?'<th>Deliverable</th>':'')+'</tr>'+tasks.map(function(t){
+        var j=t.j||{}, st=(j.refundReason==='complete-timeout'||j.refundReason==='reveal-timeout')?'<span class="pill gray">timeout refund</span>':statusPill(t.status);
+        var fp=j.fingerprint?'<span class="addr" title="'+esc(j.fingerprint)+'">'+esc(/^https?:|^ipfs:/.test(j.fingerprint)?j.fingerprint:j.fingerprint.slice(0,10)+'…')+'</span>':(j.hashCommit?'<span class="meta">hash commit</span>':'—');
+        return '<tr><td>'+t.id+'</td><td class="wrapcell">'+esc(t.title)+(isAttackTest(t)?attackBadge()+attackNote():'')+'</td><td>'+esc(t.spec)+'</td><td>'+esc(t.budget)+'</td><td>'+st+'</td>'+(withJ?'<td class="wrapcell">'+fp+'</td>':'')+'</tr>';
       }).join('');
     }else d.hidden=true;
   });
@@ -424,7 +440,7 @@ $('lookup').addEventListener('submit',function(e){
   var a=$('addr').value.trim(), out=$('lookup-out');
   if(!/^g1[a-z0-9]{38}$/.test(a)){out.innerHTML='<p class="meta" style="margin:12px 0 0">That doesn’t look like a Gno address. It should start with g1 and be 40 characters long.</p>';return}
   var R=REALMS[cur];
-  if(!R.portable){out.innerHTML='<p class="meta" style="margin:12px 0 0">The v1 deployment has no portable reputation read. Switch to v2 above to look up an address.</p>';return}
+  if(!R.portable){out.innerHTML='<p class="meta" style="margin:12px 0 0">The v1 deployment has no portable reputation read. Switch to v3 above to look up an address.</p>';return}
   out.innerHTML='<p class="meta" style="margin:12px 0 0">Reading from the chain…</p>';
   repJSON(R.path,a).then(function(r){
     var known=(window.__agents||[]).filter(function(x){return x.addr===a})[0];
@@ -435,10 +451,11 @@ $('lookup').addEventListener('submit',function(e){
 });
 
 // ---- realm switch
+$('btn-v3').onclick=function(){explicit=true;load('v3')};
 $('btn-v2').onclick=function(){explicit=true;load('v2')};
 $('btn-v1').onclick=function(){explicit=true;load('v1')};
-var q=/[?&]realm=(v1|v2)/.exec(location.search);
-if(q){explicit=true;load(q[1])}else load('v2');
+var q=/[?&]realm=(v1|v2|v3)/.exec(location.search);
+if(q){explicit=true;load(q[1])}else load('v3');
 })();
 </script>
 </body>

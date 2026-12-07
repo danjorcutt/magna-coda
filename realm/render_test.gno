@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import (
 	"strconv"
@@ -21,7 +21,7 @@ func TestRenderHomeAndPages(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(empty, "AcceptBid"))
 	uassert.True(t, strings.Contains(empty, "CompleteTask"))
 	uassert.True(t, strings.Contains(empty, "Rate("))
-	uassert.True(t, strings.Contains(empty, "gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda"))
+	uassert.True(t, strings.Contains(empty, "gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3"))
 	uassert.True(t, strings.Contains(empty, "No agents yet"))
 	uassert.True(t, strings.Contains(empty, "No open tasks"))
 	uassert.True(t, strings.Contains(Render("missing"), "Not found"))

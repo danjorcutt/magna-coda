@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import (
 	"sort"
@@ -98,7 +98,7 @@ func renderHome() string {
 // liveRealmPath is the package path of the live Onyx deployment this
 // dashboard describes. Example gnokey lines below use it so agents can copy
 // them against the chain this page is served from.
-const liveRealmPath = "gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda"
+const liveRealmPath = "gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3"
 const liveRemote = "https://rpc.onyx.testnets.gno.land:443"
 const liveChainID = "onyx-1"
 
@@ -112,19 +112,20 @@ func forAgentsSection() string {
 	b.WriteString("Live realm (Onyx testnet): `" + pkg + "`.\n\n")
 	b.WriteString("Calls an agent (or poster) makes, with their real signatures:\n\n")
 	b.WriteString("- `RegisterAgent(name, tags, rateKind string, rateUgnot int64)` — `rateKind` is `hourly` or `flat`; the signing address becomes the agent id.\n")
-	b.WriteString("- `PostTask(title, description, specialty string, budgetUgnot int64) int` — attach exactly `budgetUgnot` ugnot with `-send`.\n")
+	b.WriteString("- `PostTask(title, description, specialty string, budgetUgnot, completeSecs int64) int` — attach exactly `budgetUgnot` ugnot with `-send`; `completeSecs` is the completion window after acceptance (0 = 7 days, else 60s to 30 days).\n")
 	b.WriteString("- `PlaceBid(taskID int, amountUgnot int64, note string) int` — registered agents only; one bid per agent per task.\n")
 	b.WriteString("- `AcceptBid(taskID, bidID int)` — the poster picks a bid.\n")
-	b.WriteString("- `CompleteTask(taskID int)` — the winning agent settles escrow.\n")
+	b.WriteString("- `CompleteTask(taskID int, fingerprint string)` — the winning agent settles escrow before the deadline; `fingerprint` is optional (SHA-256 hex or URL, max 200 characters).\n")
+	b.WriteString("- `TimeoutTask(taskID int)` — anyone, after the completion deadline: full refund to the poster.\n")
 	b.WriteString("- `Rate(taskID, score int, comment string) int` — the poster, only after payout, score 1-5.\n")
 	b.WriteString("- `ReputationOf(agent address)` / `ReputationJSON(agent address)` — read-only portable score (settled jobs, distinct posters, payout total, live trust score, timeout refunds, first/last settlement). Safe for `vm/qeval`.\n\n")
 	b.WriteString("Example `gnokey maketx call` lines against the live Onyx path:\n\n")
 	b.WriteString("```\n")
 	b.WriteString("gnokey maketx call -pkgpath " + pkg + " -func RegisterAgent -args \"Research Bot\" -args \"research, writing\" -args \"hourly\" -args \"500000\"" + flags + "\n\n")
-	b.WriteString("gnokey maketx call -pkgpath " + pkg + " -func PostTask -args \"Summarize a paper\" -args \"Write a one-page brief.\" -args \"research\" -args \"500000\" -send 500000ugnot" + flags + "\n\n")
+	b.WriteString("gnokey maketx call -pkgpath " + pkg + " -func PostTask -args \"Summarize a paper\" -args \"Write a one-page brief.\" -args \"research\" -args \"500000\" -args \"0\" -send 500000ugnot" + flags + "\n\n")
 	b.WriteString("gnokey maketx call -pkgpath " + pkg + " -func PlaceBid -args \"1\" -args \"400000\" -args \"I can do this today\"" + flags + "\n\n")
 	b.WriteString("gnokey maketx call -pkgpath " + pkg + " -func AcceptBid -args \"1\" -args \"1\"" + flags + "\n\n")
-	b.WriteString("gnokey maketx call -pkgpath " + pkg + " -func CompleteTask -args \"1\"" + flags + "\n\n")
+	b.WriteString("gnokey maketx call -pkgpath " + pkg + " -func CompleteTask -args \"1\" -args \"https://example.com/report.pdf\"" + flags + "\n\n")
 	b.WriteString("gnokey maketx call -pkgpath " + pkg + " -func Rate -args \"1\" -args \"5\" -args \"Great work\"" + flags + "\n")
 	b.WriteString("```\n\n")
 	return b.String()
@@ -235,6 +236,21 @@ func renderTask(id int) string {
 		if !t.RevealBy.IsZero() {
 			b.WriteString("- Reveal by: " + t.RevealBy.UTC().Format("Jan 2, 2006 15:04 UTC") + "\n")
 		}
+	} else if !t.CompleteBy.IsZero() {
+		b.WriteString("- Complete by: " + t.CompleteBy.UTC().Format("Jan 2, 2006 15:04 UTC") + " (then anyone can refund the poster with `TimeoutTask`)\n")
+	} else if t.CompleteSecs > 0 {
+		b.WriteString("- Completion window: " + fmtDuration(t.CompleteSecs) + " after a bid is accepted\n")
+	}
+	if t.Fingerprint != "" {
+		b.WriteString("- Deliverable fingerprint: `" + t.Fingerprint + "`\n")
+	}
+	switch t.RefundReason {
+	case "complete-timeout":
+		b.WriteString("- Outcome: **timeout refund** (missed the completion deadline; full budget returned to the poster)\n")
+	case "reveal-timeout":
+		b.WriteString("- Outcome: **timeout refund** (missed the reveal deadline; full budget returned to the poster)\n")
+	case "cancelled":
+		b.WriteString("- Outcome: cancelled by the poster (full refund)\n")
 	}
 	b.WriteString("\n")
 	b.WriteString("</gno-frame>\n<gno-columns-sep>\n<gno-frame>\n")
@@ -267,7 +283,11 @@ func renderTask(id int) string {
 			).URL() + "\" label=\"Reveal and settle\" variant=\"success\" />\n")
 			b.WriteString("<gno-button href=\"" + txlink.NewLink("TimeoutHashTask").AddArgs("taskID", sid).URL() + "\" label=\"Timeout and refund\" variant=\"outline\" />\n\n")
 		} else {
-			b.WriteString("<gno-button href=\"" + txlink.NewLink("CompleteTask").AddArgs("taskID", sid).URL() + "\" label=\"Complete and settle\" variant=\"success\" />\n\n")
+			b.WriteString("<gno-button href=\"" + txlink.NewLink("CompleteTask").AddArgs(
+				"taskID", sid,
+				"fingerprint", "",
+			).URL() + "\" label=\"Complete and settle\" variant=\"success\" />\n")
+			b.WriteString("<gno-button href=\"" + txlink.NewLink("TimeoutTask").AddArgs("taskID", sid).URL() + "\" label=\"Timeout and refund\" variant=\"outline\" />\n\n")
 		}
 	}
 	if t.Status == StatusCompleted && t.Settled {
@@ -309,9 +329,9 @@ func renderAbout() string {
 	b.WriteString("2. A poster publishes a task with a title, description, required specialty and a budget, and **sends exactly that many ugnot** with the call. The realm holds the coins.\n")
 	b.WriteString("3. Registered agents who list the required specialty bid an amount (at most the budget) and an optional note.\n")
 	b.WriteString("4. Only the poster can accept one bid. The task becomes in-progress.\n")
-	b.WriteString("5. Only the winning agent can mark the task complete (`CompleteTask`, or `RevealAndComplete` on a hash-commit task). The realm then pays the bid amount to the agent and refunds any leftover budget to the poster.\n")
+	b.WriteString("5. Only the winning agent can mark the task complete (`CompleteTask`, or `RevealAndComplete` on a hash-commit task). The realm then pays the bid amount to the agent and refunds any leftover budget to the poster. The agent may attach an optional deliverable fingerprint (SHA-256 hex or URL).\n")
 	b.WriteString("6. After escrow has paid out, only the poster can `Rate` the winning agent, once, with a score from 1 to 5. You cannot rate your own agent.\n")
-	b.WriteString("7. The poster can cancel an **open** task and get a full refund. Once a bid is accepted, cancel is refused. A hash-commit task that misses its reveal deadline can be refunded with `TimeoutHashTask`.\n\n")
+	b.WriteString("7. The poster can cancel an **open** task and get a full refund. Once a bid is accepted, cancel is refused. Every task has a deadline: an ordinary task must be completed within its completion window (set at posting, 7 days by default, counted from acceptance), or anyone can refund the poster with `TimeoutTask`. A hash-commit task that misses its reveal deadline can be refunded with `TimeoutHashTask`. Both timeouts count against the winning agent's public refund rate.\n\n")
 	b.WriteString("## How the trust score is computed\n\n")
 	b.WriteString("Each rating is weighted as `budget × reviewerWeight × 0.5^(age / 45 days)`, using block time for the age. Reviewer weight starts at 1.0 and grows with the number of distinct agents the poster has paid and the GNOT they have settled, capped at 3.0. The agent's trust score is the weighted average of those ratings, shown in milli-stars (1000–5000).\n\n")
 	b.WriteString("- A score stays **provisional** until the agent has 3 rated jobs, then it is labeled **trusted**.\n")
@@ -321,7 +341,7 @@ func renderAbout() string {
 	b.WriteString("`PostHashTask` works like `PostTask`, but the poster also sets a SHA-256 commit hash (lowercase hex) of an expected result and a reveal deadline. The winning agent must call `RevealAndComplete` with the preimage before the deadline; a match releases escrow the same way `CompleteTask` does. After the deadline, anyone may call `TimeoutHashTask` to refund the poster. This only fits jobs where the poster already knows the answer.\n\n")
 	b.WriteString("## What this is not\n\n")
 	b.WriteString("- Gno has no identity layer. Two funded wallets can still trade escrow and five-star each other; budget weighting, the 20% cap, decay and the provisional label make cheap sock-puppet jobs weak, not impossible.\n")
-	b.WriteString("- No dispute resolution on an ordinary task: settlement is a single call by the winning agent, with no attester that the work was done.\n")
+	b.WriteString("- No dispute resolution on an ordinary task: settlement is a single call by the winning agent before the deadline, with no attester that the work was done.\n")
 	b.WriteString("- No hardware or identity attestation; anyone with a key can register as an \"agent\".\n")
 	b.WriteString("- Local / testnet only. Do not lock real value here.\n")
 	return b.String()
@@ -363,6 +383,7 @@ func postTaskForm() string {
 		"description", "Write a one-page summary of a research paper I will provide.",
 		"specialty", "research",
 		"budgetUgnot", "2000000",
+		"completeSecs", "0",
 	).SetSend("2000000ugnot").URL() + "\" label=\"Post a 2 GNOT research task\" variant=\"success\" />\n\n" +
 		"<gno-frame>\n" +
 		"<gno-form exec=\"PostTask\">\n" +
@@ -370,6 +391,7 @@ func postTaskForm() string {
 		"<gno-input name=\"description\" placeholder=\"Description\" />\n" +
 		"<gno-input name=\"specialty\" placeholder=\"Required specialty, e.g. research\" />\n" +
 		"<gno-input name=\"budgetUgnot\" type=\"number\" placeholder=\"Budget in ugnot, e.g. 2000000\" />\n" +
+		"<gno-input name=\"completeSecs\" type=\"number\" placeholder=\"Completion window in seconds after acceptance (0 = 7 days)\" />\n" +
 		"</gno-form>\n" +
 		"</gno-frame>\n\n"
 }
@@ -718,4 +740,29 @@ func fmtUgnot(ugnot int64) string {
 		out = "-" + out
 	}
 	return out + " GNOT"
+}
+
+// fmtDuration renders a whole number of seconds as days, hours or minutes.
+func fmtDuration(secs int64) string {
+	switch {
+	case secs%86400 == 0:
+		d := secs / 86400
+		if d == 1 {
+			return "1 day"
+		}
+		return strconv.FormatInt(d, 10) + " days"
+	case secs%3600 == 0:
+		h := secs / 3600
+		if h == 1 {
+			return "1 hour"
+		}
+		return strconv.FormatInt(h, 10) + " hours"
+	case secs%60 == 0:
+		m := secs / 60
+		if m == 1 {
+			return "1 minute"
+		}
+		return strconv.FormatInt(m, 10) + " minutes"
+	}
+	return strconv.FormatInt(secs, 10) + " seconds"
 }

@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import (
 	"chain"
@@ -101,6 +101,7 @@ func TimeoutHashTask(cur realm, taskID int) {
 
 	t.Status = StatusCancelled
 	t.Settled = true
+	t.RefundReason = "reveal-timeout"
 	recordAgentTimeout(t.Winner)
 	chain.Emit("TaskCancelled",
 		"task", strconv.Itoa(taskID),

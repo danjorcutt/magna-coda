@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import (
 	"strconv"
@@ -12,7 +12,7 @@ func TestReputationOfEmpty(cur realm, t *testing.T) {
 	reset()
 	r := ReputationOf(carol)
 	uassert.Equal(t, carol, r.Agent)
-	uassert.Equal(t, "magnacoda-rep-v1", r.Version)
+	uassert.Equal(t, "magnacoda-rep-v2", r.Version)
 	uassert.Equal(t, 0, r.SettledJobs)
 	uassert.Equal(t, 0, r.DistinctPosters)
 	uassert.Equal(t, int64(0), r.SettledUgnot)
@@ -29,7 +29,7 @@ func TestReputationOfEmpty(cur realm, t *testing.T) {
 	uassert.Equal(t, int64(0), r.LastSettledHeight)
 
 	js := ReputationJSON(carol)
-	uassert.True(t, strings.Contains(js, `"version":"magnacoda-rep-v1"`), js)
+	uassert.True(t, strings.Contains(js, `"version":"magnacoda-rep-v2"`), js)
 	uassert.True(t, strings.Contains(js, `"disputeCount":0`), js)
 	uassert.True(t, strings.Contains(js, `"settledJobs":0`), js)
 	uassert.True(t, strings.Contains(js, `"provisional":true`), js)

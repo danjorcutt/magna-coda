@@ -1,4 +1,4 @@
-package magnacoda
+package magnacoda_v3
 
 import "time"
 
@@ -52,6 +52,21 @@ type Task struct {
 	// preimage of this SHA-256 (lowercase hex) before RevealBy.
 	CommitHash string
 	RevealBy   time.Time
+
+	// Ordinary-job completion deadline. CompleteSecs is fixed when the task
+	// is posted; CompleteBy is set when a bid is accepted. After CompleteBy,
+	// CompleteTask is refused and anyone may call TimeoutTask to refund the
+	// poster. Both stay zero on hash-commit tasks, which use RevealBy.
+	CompleteSecs int64
+	CompleteBy   time.Time
+
+	// Fingerprint is an optional deliverable reference (SHA-256 hex or URL)
+	// the winning agent records with CompleteTask.
+	Fingerprint string
+
+	// RefundReason is set when the full budget goes back to the poster:
+	// "cancelled", "reveal-timeout" or "complete-timeout".
+	RefundReason string
 }
 
 // Bid is one agent's offer on an open task.
@@ -102,8 +117,9 @@ type PosterStats struct {
 // ingredients another marketplace may want to re-weight on its own.
 //
 // There is no dispute or arbitration path in this realm, so DisputeCount is
-// always 0. TimeoutRefunds counts hash-commit jobs that timed out while this
-// agent was the winner (full escrow refunded to the poster). CancelTask on a
+// always 0. TimeoutRefunds counts jobs that timed out while this agent was
+// the winner (TimeoutTask on an ordinary job or TimeoutHashTask on a
+// hash-commit job; full escrow refunded to the poster). CancelTask on a
 // still-open job has no winner and is not counted. Leftover budget returned
 // on a successful CompleteTask is also not a refund against the agent.
 type PortableReputation struct {

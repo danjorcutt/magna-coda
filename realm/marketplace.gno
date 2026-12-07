@@ -1,6 +1,6 @@
-// Package magnacoda is an on-chain agent marketplace with escrow and
+// Package magnacoda_v3 is an on-chain agent marketplace with escrow and
 // budget-weighted reputation scores.
-package magnacoda
+package magnacoda_v3
 
 import (
 	"chain"
@@ -103,13 +103,16 @@ func UpdateAgent(cur realm, name, tags, rateKind string, rateUgnot int64) {
 // PostTask posts a new open task and escrows the budget. The caller must
 // attach exactly budgetUgnot ugnot with the transaction (-send). Only a
 // direct user call is accepted, so OriginSend cannot be spoofed by an
-// intermediate realm. Returns the new task ID.
-func PostTask(cur realm, title, description, specialty string, budgetUgnot int64) int {
+// intermediate realm. completeSecs is how long the winning agent has to
+// call CompleteTask once a bid is accepted: 0 for the 7-day default, or 60
+// seconds to 30 days. Returns the new task ID.
+func PostTask(cur realm, title, description, specialty string, budgetUgnot int64, completeSecs int64) int {
 	caller := mustUserCall(cur)
 	checkText("title", title, minTitleLen, maxTitleLen)
 	checkText("description", description, minDescLen, maxDescLen)
 	spec := checkSpecialty(specialty)
 	checkBudget(budgetUgnot)
+	window := checkCompleteDeadline(completeSecs)
 	requireExactUgnotSend(budgetUgnot)
 	if tasks.Size() >= maxTasks {
 		panic("the task board is full")
@@ -124,6 +127,8 @@ func PostTask(cur realm, title, description, specialty string, budgetUgnot int64
 		BudgetUgnot: budgetUgnot,
 		Status:      StatusOpen,
 		PostedAt:    time.Now(),
+
+		CompleteSecs: window,
 	}
 	nextTaskID++
 	tasks.Set(padID(t.ID), t)
@@ -132,6 +137,7 @@ func PostTask(cur realm, title, description, specialty string, budgetUgnot int64
 		"poster", caller.String(),
 		"specialty", spec,
 		"budgetUgnot", strconv.FormatInt(budgetUgnot, 10),
+		"completeSecs", strconv.FormatInt(window, 10),
 	)
 	return t.ID
 }
@@ -200,7 +206,8 @@ func PlaceBid(cur realm, taskID int, amountUgnot int64, note string) int {
 
 // AcceptBid is called by the task poster to pick a bid. The task moves to
 // in-progress and the winning agent is recorded. Escrow stays locked until
-// CompleteTask or (only while still open) CancelTask.
+// CompleteTask, TimeoutTask (after the completion deadline) or, only while
+// still open, CancelTask. Ordinary tasks get CompleteBy = now + CompleteSecs.
 func AcceptBid(cur realm, taskID, bidID int) {
 	caller := mustUserCall(cur)
 	t := mustGetTask(taskID)
@@ -215,11 +222,17 @@ func AcceptBid(cur realm, taskID, bidID int) {
 	t.WinningBidID = b.ID
 	t.Winner = b.Agent
 	t.AcceptedAt = time.Now()
+	completeBy := ""
+	if t.CommitHash == "" {
+		t.CompleteBy = t.AcceptedAt.Add(time.Duration(t.CompleteSecs) * time.Second)
+		completeBy = strconv.FormatInt(t.CompleteBy.Unix(), 10)
+	}
 	chain.Emit("BidAccepted",
 		"task", strconv.Itoa(taskID),
 		"bid", strconv.Itoa(bidID),
 		"agent", b.Agent.String(),
 		"amountUgnot", strconv.FormatInt(b.Amount, 10),
+		"completeBy", completeBy,
 	)
 }
 
@@ -227,9 +240,13 @@ func AcceptBid(cur realm, taskID, bidID int) {
 // settle escrow. The winning bid amount is sent to the agent; any leftover
 // budget (budget minus bid) is refunded to the poster. State is updated
 // before coins move, so a re-entrant call cannot settle twice.
-// Hash-commit tasks must use RevealAndComplete instead.
-func CompleteTask(cur realm, taskID int) {
+// Hash-commit tasks must use RevealAndComplete instead. fingerprint is an
+// optional deliverable reference: "" , a SHA-256 hex digest, or an http(s)
+// or ipfs URL (at most 200 characters). It must be called before the
+// task's completion deadline.
+func CompleteTask(cur realm, taskID int, fingerprint string) {
 	caller := mustUserCall(cur)
+	fp := checkFingerprint(fingerprint)
 	t := mustGetTask(taskID)
 	if t.CommitHash != "" {
 		panic("this task requires a hash reveal: call RevealAndComplete")
@@ -243,7 +260,44 @@ func CompleteTask(cur realm, taskID int) {
 	if t.Settled {
 		panic("this task has already been settled")
 	}
+	if !t.CompleteBy.IsZero() && time.Now().After(t.CompleteBy) {
+		panic("the completion deadline has passed; the poster can be refunded with TimeoutTask")
+	}
+	t.Fingerprint = fp
 	settleTask(cur, t, "open")
+}
+
+// TimeoutTask refunds the full budget of an ordinary in-progress task to
+// the poster after its completion deadline, if the winning agent never
+// called CompleteTask. Anyone may call it. The timeout counts against the
+// winning agent's public refund rate, the same way TimeoutHashTask does.
+func TimeoutTask(cur realm, taskID int) {
+	mustUserCall(cur)
+	t := mustGetTask(taskID)
+	if t.CommitHash != "" {
+		panic("this task uses hash-commit settlement: call TimeoutHashTask")
+	}
+	if t.Status != StatusInProgress {
+		panic("only an in-progress task can time out")
+	}
+	if t.Settled {
+		panic("this task has already been settled")
+	}
+	if t.CompleteBy.IsZero() || !time.Now().After(t.CompleteBy) {
+		panic("the completion deadline has not passed")
+	}
+
+	t.Status = StatusCancelled
+	t.Settled = true
+	t.RefundReason = "complete-timeout"
+	recordAgentTimeout(t.Winner)
+	chain.Emit("TaskCancelled",
+		"task", strconv.Itoa(taskID),
+		"poster", t.Poster.String(),
+		"refundedUgnot", strconv.FormatInt(t.BudgetUgnot, 10),
+		"reason", "complete-timeout",
+	)
+	sendUgnot(cur, t.Poster, t.BudgetUgnot)
 }
 
 // settleTask applies the completed-and-paid state and moves coins.
@@ -273,6 +327,7 @@ func settleTask(cur realm, t *Task, method string) {
 		"paidUgnot", strconv.FormatInt(pay, 10),
 		"refundedUgnot", strconv.FormatInt(refund, 10),
 		"method", method,
+		"fingerprint", t.Fingerprint,
 	)
 	sendUgnot(cur, t.Winner, pay)
 	sendUgnot(cur, t.Poster, refund)
@@ -296,6 +351,7 @@ func CancelTask(cur realm, taskID int) {
 
 	t.Status = StatusCancelled
 	t.Settled = true
+	t.RefundReason = "cancelled"
 	chain.Emit("TaskCancelled",
 		"task", strconv.Itoa(taskID),
 		"poster", caller.String(),
@@ -353,6 +409,42 @@ func TaskSummary(id int) string {
 	}
 	t := v.(*Task)
 	return t.Title + " | " + t.Status + " | " + t.Specialty + " | " + fmtUgnot(t.BudgetUgnot)
+}
+
+// TaskJSON returns one task as a compact JSON object for vm/qeval readers,
+// or "" if the task does not exist. completeBy and revealBy are Unix
+// seconds (0 when unset). All string fields are validated on input, so
+// none can contain a quote or backslash.
+func TaskJSON(id int) string {
+	v := tasks.Get(padID(id))
+	if v == nil {
+		return ""
+	}
+	t := v.(*Task)
+	unix := func(tm time.Time) string {
+		if tm.IsZero() {
+			return "0"
+		}
+		return strconv.FormatInt(tm.Unix(), 10)
+	}
+	winner := ""
+	if t.Winner.IsValid() {
+		winner = t.Winner.String()
+	}
+	return `{"id":` + strconv.Itoa(t.ID) +
+		`,"title":"` + t.Title +
+		`","status":"` + t.Status +
+		`","poster":"` + t.Poster.String() +
+		`","winner":"` + winner +
+		`","budgetUgnot":` + strconv.FormatInt(t.BudgetUgnot, 10) +
+		`,"hashCommit":` + strconv.FormatBool(t.CommitHash != "") +
+		`,"completeSecs":` + strconv.FormatInt(t.CompleteSecs, 10) +
+		`,"completeBy":` + unix(t.CompleteBy) +
+		`,"revealBy":` + unix(t.RevealBy) +
+		`,"settled":` + strconv.FormatBool(t.Settled) +
+		`,"fingerprint":"` + t.Fingerprint +
+		`","refundReason":"` + t.RefundReason +
+		`"}`
 }
 
 // ---------------------------------------------------------------------------
