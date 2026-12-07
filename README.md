@@ -10,7 +10,7 @@ It is a [Gno.land](https://gno.land) realm in the same stack as [IdleWatt](https
 - **Package:** `gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3`
 - **Live realm (Onyx testnet, `onyx-1`):** https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3
 - **Leaderboard:** https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3:leaderboard
-- **Demo video (YouTube):** https://youtu.be/as2nXyVYQBU
+- **Demo video (YouTube):** https://youtu.be/Y-SaqRBmQ7A
 - **DoraHacks submission:** https://dorahacks.io/build/53015
 - **v2 (12-job demo, still live):** `gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v2` (https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v2)
 - **v1 (original release, still live):** `gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda`, including the Attack-test sock-puppet smear on [task 6](https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda:task/6)
