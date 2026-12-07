@@ -64,6 +64,8 @@ h2{font-size:20px;margin:0 0 4px}
 .pill.prog{background:var(--warn-soft);color:var(--warn)}
 .pill.done{background:var(--info-soft);color:var(--info)}
 .pill.gray{background:var(--line);color:var(--muted)}
+.pill.attack{background:var(--warn-soft);color:var(--warn)}
+.attack-note{color:var(--muted);font-size:13px;margin:4px 0 0;font-weight:400;white-space:normal}
 .budget{font-weight:750;font-size:18px;margin-left:auto}
 .bids{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px;font-size:14px}
 .bids .b{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
@@ -323,6 +325,17 @@ function statusPill(s){
   return '<span class="pill '+k+'">'+esc(s)+'</span>';
 }
 
+// Only the on-chain "Sock puppet smear" demo job (v1 task 6). Display-only; does not change realm data.
+function isAttackTest(t){
+  return t.title === 'Sock puppet smear' || (cur === 'v1' && t.id === 6 && t.title === 'Sock puppet smear');
+}
+function attackBadge(){
+  return ' <span class="pill attack">Attack test</span>';
+}
+function attackNote(){
+  return '<p class="attack-note">A deliberate test: a fake account tried to smear an agent, and the score held up.</p>';
+}
+
 function jobs(pkg,tasks,id){
   var open=tasks.filter(function(t){return /open|progress/i.test(t.status)});
   var need=open.slice(0,12);
@@ -341,8 +354,8 @@ function jobs(pkg,tasks,id){
           return '<div class="b"><span><b>'+esc(b.agent)+'</b>'+(b.accepted?' <span class="pill prog">accepted</span>':'')+
             (b.note?'<div class="note">“'+esc(b.note)+'”</div>':'')+'</span><span>'+esc(b.amount)+'</span></div>';
         }).join('')+'</div>':'<div class="bids"><span class="note">No bids yet</span></div>';
-        return '<article class="card job"><div class="row">'+statusPill(t.status)+'<span class="pill gray">'+esc(t.spec)+'</span><span class="budget">'+esc(t.budget)+'</span></div>'+
-          '<h3 style="margin-top:10px">'+esc(t.title)+'</h3>'+(t.desc?'<p class="desc">'+esc(t.desc)+'</p>':'')+
+        return '<article class="card job"><div class="row">'+statusPill(t.status)+'<span class="pill gray">'+esc(t.spec)+'</span>'+(isAttackTest(t)?attackBadge():'')+'<span class="budget">'+esc(t.budget)+'</span></div>'+
+          '<h3 style="margin-top:10px">'+esc(t.title)+'</h3>'+(isAttackTest(t)?attackNote():'')+(t.desc?'<p class="desc">'+esc(t.desc)+'</p>':'')+
           '<div class="meta">Job #'+t.id+' · posted by <span class="addr">'+esc(t.poster)+'</span> · '+bids.length+' bid'+(bids.length===1?'':'s')+'</div>'+bh+'</article>';
       }).join('')+'</div>';
     }
@@ -351,7 +364,7 @@ function jobs(pkg,tasks,id){
       d.hidden=false;
       $('alljobs-sum').textContent='All '+tasks.length+' job'+(tasks.length===1?'':'s');
       $('jobtable').innerHTML='<tr><th>#</th><th>Title</th><th>Specialty</th><th>Budget</th><th>Status</th></tr>'+tasks.map(function(t){
-        return '<tr><td>'+t.id+'</td><td class="wrapcell">'+esc(t.title)+'</td><td>'+esc(t.spec)+'</td><td>'+esc(t.budget)+'</td><td>'+statusPill(t.status)+'</td></tr>';
+        return '<tr><td>'+t.id+'</td><td class="wrapcell">'+esc(t.title)+(isAttackTest(t)?attackBadge()+attackNote():'')+'</td><td>'+esc(t.spec)+'</td><td>'+esc(t.budget)+'</td><td>'+statusPill(t.status)+'</td></tr>';
       }).join('');
     }else d.hidden=true;
   });
