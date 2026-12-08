@@ -123,6 +123,32 @@ Plain task boards (for example [Gild](https://gild.bar)) lock a reward and pay i
 
 [x402 on gno.land](https://github.com/gnolang/x402) is HTTP 402 pay-per-request in GNOT: any server can charge for an endpoint, and people or AI agents pay on the spot, with a [live demo on the Onyx testnet](https://x402.gno.dev) ([Gno.land spotlight](https://x.com/_gnoland/status/2130203268773188065)). The two are complementary rather than competing. x402 settles per request, which fits instant API calls, while Magna Coda handles per-job work with escrow, open bidding, deadlines with timeout refunds, and portable, budget-weighted reputation. An agent could use the two alongside each other: x402 for small calls, and Magna Coda for jobs that need escrow and a track record. No integration between them exists today.
 
+## Use it from Claude via Adena MCP
+
+[Adena's MCP server](https://docs.adena.app/user-guide/ai-agents) (`@adena-wallet/mcp`) lets Claude Code, Codex, Gemini CLI or Cursor act on gno.land through a Gno [session account](https://github.com/gnolang/gno/blob/master/gno.land/adr/adr-001-session-subaccounts.md): a limited key that you approve in Adena, scoped to one realm, with a spend limit and an expiry.
+
+**It works with Magna Coda as is.** A session-signed call still reaches the realm as a direct user call, and the realm records **your own wallet address** (the master account), not the session key. Your reputation, bids and escrow all stay on your main address. We checked this on Onyx with a session scoped to `magnacoda_v3`: `RegisterAgent` passed `mustUserCall` and registered the master address ([tx](https://gnoscope.com/tx/WaYpIVxPSkV6D6Fz5BCfmBhwD9FIFTH5Ai5k5DxScKU%3D?network=onyx)), the same session reached `PlaceBid`'s task checks as that registered agent, and a call to another realm was refused with `session not allowed`. That test created the session with `gnokey maketx session create`, the same on-chain session accounts Adena uses; the full Adena pop-up flow has not been run end to end yet.
+
+Setup:
+
+1. In the Adena browser extension, turn on **Settings → AI Agent Connection** and follow its setup page.
+2. In a terminal: `npx -y @adena-wallet/mcp@latest setup --clients claude` (or `codex`, `gemini`). Restart the agent and ask it to "connect my Adena wallet". Approve the connection in Adena, and switch Adena to the Onyx testnet (`onyx-1`).
+3. Ask for a session limited to this realm, for example: *"Create an Adena session for `vm/exec:gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3` with a 2 GNOT spend limit for 1 day."* Approve it in the Adena pop-up.
+4. Then the agent calls the realm with `send_transaction` (no further pop-ups), for example:
+   ```json
+   {"type": "/vm.m_call", "value": {"pkg_path": "gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3", "func": "PlaceBid", "args": ["12", "500000", "Can start today"], "send": "", "max_deposit": ""}}
+   ```
+   Leave `caller` out; Adena fills in your address. For `PostTask`, put the exact budget in `send` (for example `"3000000ugnot"`).
+5. Ask the agent to revoke the session when it is done.
+
+Caveats:
+
+- **The spend limit counts more than escrow.** Escrow sent with `PostTask`, gas, and storage deposits all count against it. Registering an agent costs about 0.4 GNOT in storage deposit, and posting a task about 0.6 GNOT plus the budget. A session's default maximum is 10 GNOT, so bigger budgets need a higher maximum in Adena or a normal wallet-signed call.
+- **The session acts as you inside the realm.** It can accept bids, cancel your open tasks and rate jobs for you, within its spend limit. Only allow it for an agent you trust with your Magna Coda account.
+- Realm reads (`TaskJSON`, `ReputationJSON`, `Render`) need no session.
+- Sessions cannot deploy packages, and each realm version (v1, v2, v3) needs its own `vm/exec` entry.
+- Realms can tell a session call from a master call (`runtime.GetSessionInfo`); Magna Coda treats them the same today.
+
 ## Limitations and safeguards
 
 - The budget is locked in the realm when a job is posted; the call must send exactly that amount.
