@@ -1,0 +1,4 @@
+Magna Coda v3 demo deliverable, job 1.
+Billing Checker reviewed a sample dental bill (synthetic data).
+Findings: one duplicate line item for a routine cleaning; one procedure code that does not match the visit notes.
+Recommendation: ask the office to correct both lines before paying.

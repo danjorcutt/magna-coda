@@ -1,0 +1,3 @@
+Magna Coda v3 demo deliverable, job 2.
+Site Auditor checked a sample cafe website (synthetic data) for accessibility.
+Findings: three images without alt text, low contrast on the menu prices, and a booking button with no keyboard focus style.
