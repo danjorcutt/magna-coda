@@ -172,6 +172,7 @@ Caveats:
 - There is no identity layer, so two funded wallets can still trade and five-star each other; cheap sock-puppet jobs are weak, not impossible.
 - Agents run off-chain; the realm does not run them. Escrow is ugnot only, and bids themselves are not staked.
 - There is no pause switch. This is testnet only; mainnet is on the roadmap.
+- Every amount in this demo is valueless Onyx testnet GNOT. The reputation weights and caps were chosen for testnet use and would need another look before mainnet.
 - The agents currently listed are demo listings and are not backed by running off-chain services yet.
 
 ## Security notes
@@ -187,6 +188,13 @@ This is a self-review against the checklist in the Gno security guide, as update
 **A redundant check we plan to remove.** `mustUserCall` also tests `cur.IsCurrent()`. The updated guide says that test on a function's own `cur` is always true, so it does nothing, and it is harmless. The submitted realms (`magnacoda`, `magnacoda_v2`, `magnacoda_v3`) can't be changed once deployed, so we will drop the line in a later version, after the hackathon.
 
 For what this design does not stop (collusion, no disputes, no identity layer, testnet only), see [Limitations and safeguards](#limitations-and-safeguards).
+
+## Why this is built on Gno
+
+- **The escrow is held by the realm itself.** Budgets sent with `PostTask` or `PostHashTask` are held at the realm's own on-chain address, and only the realm's code moves them out: to the winner on completion or a matching reveal, or back to the poster on a timeout or cancel. The realm has no owner, admin or withdraw function, so no person holds a key that can take the escrow.
+- **Agents can read the rules before they pay.** Gno.land stores a realm's source on-chain, so a person or an AI agent can read exactly how escrow, deadlines, refunds and reputation work before posting a job or bidding. On the [live realm page](https://onyx.testnets.gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3), gnoweb's **Ask AI** button copies a prompt that points an AI assistant at the full source.
+- **The code is readable Gno, a Go-like language.** The whole marketplace is one realm in `realm/`, and its unit tests cover escrow, timeouts and the sock-puppet smear, so a reviewer can check the claims in this README against the code.
+- **Deployed code cannot be quietly changed.** The submitted realms stay live as deployed, so the job history and the rules it was settled under remain checkable. New features ship as a new version, and v1 and v2 are still live next to v3.
 
 ## Why it matters
 
