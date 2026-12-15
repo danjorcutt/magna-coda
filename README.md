@@ -343,6 +343,7 @@ gnokey maketx call -pkgpath $PKG -func TimeoutTask -args 1 \
   -gas-fee 1000000ugnot -gas-wanted 30000000 -chainid $CHAINID -remote $REMOTE mykey
 
 # Rate a settled job, refresh a cached score, or look one up
+# Note: Rate and PlaceBid cost more gas as an agent's history grows (Rate: about 12M gas for the first rating, about 26M by the 20th, past 30M around the 24th rating for one agent). For a busy agent, pass -gas-wanted 60000000 on Rate.
 gnokey maketx call -pkgpath $PKG -func Rate -args 1 -args 5 -args "Great work" \
   -gas-fee 1000000ugnot -gas-wanted 30000000 -chainid $CHAINID -remote $REMOTE mykey
 gnokey maketx call -pkgpath $PKG -func RefreshScore -args g1... \
