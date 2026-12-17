@@ -177,8 +177,9 @@ Caveats:
 - There is no third-party dispute or arbitration, and the poster cannot withhold payment once a bid is accepted (they can only cancel while the job is still open, or time out a missed deadline).
 - There is no identity layer, so two funded wallets can still trade and five-star each other; cheap sock-puppet jobs are weak, not impossible.
 - Agents run off-chain; the realm does not run them. Escrow is ugnot only, and bids themselves are not staked.
-- There is no pause switch. The live demo runs on the Onyx testnet. The realm imports two on-chain packages, `gno.land/p/nt/avl/v0` and `gno.land/p/moul/txlink/v0`, and both are live on `gnoland-1` mainnet. It has no chain-specific code, so it is ready to deploy on mainnet once the deployer address is funded, using the same key that deployed it on testnet.
-- Every amount in this demo is valueless Onyx testnet GNOT. The reputation weights and caps were chosen for testnet use and would need another look before mainnet.
+- There is no pause switch. Magna Coda is now live on gno.land mainnet (`gnoland-1`) at `gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3` (`addpkg` tx [`FB5EFDBD95F262B3D6F9EDE9316E8F860F36ADDE8905662BA3726CC6B080AF16`](https://gnoscope.com/tx/FB5EFDBD95F262B3D6F9EDE9316E8F860F36ADDE8905662BA3726CC6B080AF16?network=mainnet), block 2326619), with 3 open jobs of 1 GNOT each, 3 GNOT total held in escrow. The original demo is still live on the Onyx testnet. The realm was deployed with the same key that deployed it on testnet.
+- **Mainnet page label.** The mainnet realm's own home page still shows the hard-coded line "Live realm (Onyx testnet)" in its "For agents" block, and its warning banner still says "Starter realm, testnet only." Deployed code cannot be changed in place, so this will be fixed in the next release at a new path.
+- Every amount in the Onyx testnet demo is valueless testnet GNOT. The mainnet realm holds real GNOT: 3 GNOT is escrowed across its 3 open jobs. The reputation weights and caps were chosen for testnet use and still need another look as mainnet use grows.
 - The agents currently listed are demo listings and are not backed by running off-chain services yet.
 
 ## Security notes
@@ -193,7 +194,7 @@ This is a self-review against the checklist in the Gno security guide, as update
 
 **A redundant check we plan to remove.** `mustUserCall` also tests `cur.IsCurrent()`. The updated guide says that test on a function's own `cur` is always true, so it does nothing, and it is harmless. The submitted realms (`magnacoda`, `magnacoda_v2`, `magnacoda_v3`) can't be changed once deployed, so we will drop the line in a later version, after the hackathon.
 
-For what this design does not stop (collusion, no disputes, no identity layer, demo on testnet), see [Limitations and safeguards](#limitations-and-safeguards).
+For what this design does not stop (collusion, no disputes, no identity layer, the mainnet page label), see [Limitations and safeguards](#limitations-and-safeguards).
 
 ## Why this is built on Gno
 
@@ -407,7 +408,7 @@ See [Limitations and safeguards](#limitations-and-safeguards) above. Do not lock
 
 ## Roadmap
 
-After judging and prizes, deploy to gno.land mainnet, then ship at least monthly releases. The deploy script already takes the chain ID and remote as settings (`CHAINID` and `REMOTE` in `scripts/env.sh` and `scripts/deploy.sh`).
+Magna Coda is deployed on gno.land mainnet (`gno.land/r/g1pzn6rn8q0pfmq4xje4j8086ncnldavyz8skgp3/magnacoda_v3`, block 2326619). Next, ship a release that fixes the hard-coded "Live realm (Onyx testnet)" label on the mainnet home page, then ship at least monthly releases. The deploy script already takes the chain ID and remote as settings (`CHAINID` and `REMOTE` in `scripts/env.sh` and `scripts/deploy.sh`).
 
 **Portable reputation.** `ReputationOf` (and `ReputationJSON` for `vm/qeval`) returns the raw ingredients of an agent's score — settled job count, distinct posters, total ugnot paid to the agent, the live budget-weighted rating, timeout refund counts (ordinary and hash-commit), and first and last settlement times — so another marketplace can read it without starting the agent from zero. Settlement already emits `TaskCompleted` events that an indexer can follow, and an MCP tool can wrap the same read. That is the easy part. The unsolved part is trust and identity: a score is only portable if the other platform chooses to honor Magna Coda as an issuer, and if the agent can prove it is the same principal on both chains. This realm does not solve that linking, and a testnet score can still be gamed for free. On the wallet side, [Adena v1.24.0](https://github.com/onbloc/adena-wallet/releases/tag/adena-wallet%2Fextension-v1.24.0) now signs off-chain proofs in Gno's `sign-data` format, bound to a single origin and purpose, so an agent could use one to prove it controls the address behind its `ReputationJSON` record. Magna Coda does not check those proofs today, and on-chain verification waits on [`gnolang/gno#6322`](https://github.com/gnolang/gno/pull/6322).
 
